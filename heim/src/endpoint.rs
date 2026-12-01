@@ -33,18 +33,21 @@ impl Method {
 pub struct ClientError(u16);
 
 impl ClientError {
-    pub const BAD_REQUEST: Self = Self::new(400);
-    pub const FORBIDDEN: Self = Self::new(403);
-    pub const NOT_FOUND: Self = Self::new(404);
-    pub const CONFLICT: Self = Self::new(409);
-    pub const UNPROCESSABLE: Self = Self::new(422);
+    pub const BAD_REQUEST: Self = Self::new::<400>();
+    pub const FORBIDDEN: Self = Self::new::<403>();
+    pub const NOT_FOUND: Self = Self::new::<404>();
+    pub const CONFLICT: Self = Self::new::<409>();
+    pub const UNPROCESSABLE: Self = Self::new::<422>();
 
-    pub const fn new(status: u16) -> Self {
-        assert!(
-            status >= 400 && status < 500,
-            "Domain error status must be in 400..499."
-        );
-        Self(status)
+    /// Any other 4xx: `ClientError::new::<410>()`. Anything else does not compile.
+    pub const fn new<const STATUS: u16>() -> Self {
+        const {
+            assert!(
+                STATUS >= 400 && STATUS < 500,
+                "Domain error status must be in 400..499."
+            )
+        };
+        Self(STATUS)
     }
 
     pub fn status(self) -> u16 {
@@ -287,12 +290,6 @@ mod tests {
     #[should_panic(expected = "empty")]
     fn segments_are_not_empty() {
         check_path("/a//b", &[]);
-    }
-
-    #[test]
-    #[should_panic(expected = "400..499")]
-    fn domain_statuses_are_client_errors() {
-        let _ = ClientError::new(500);
     }
 
     #[test]

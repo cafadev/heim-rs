@@ -139,6 +139,13 @@ pub(crate) const fn check_permissions(permissions: &[&str]) {
     }
 }
 
+/// Every compile-time check of one feature. `Api::feature` and `run` trigger them on build;
+/// `const _: () = heim::check::<MyFeature>();` makes `cargo check` report them too.
+pub const fn check<F: Feature>() {
+    check_permissions(F::PERMISSIONS);
+    let _ = F::EXPOSE;
+}
+
 /// Run a feature: authorize, validate, then rules and `execute` in one transaction.
 pub async fn run<F: Feature>(
     db: &DatabaseConnection,
@@ -157,7 +164,7 @@ pub(crate) async fn run_then<F: Feature, T>(
     raw: Raw,
     finish: impl FnOnce(&F::Output) -> Result<T, String> + Send,
 ) -> Result<(F::Output, T), Error<F::Failure>> {
-    const { check_permissions(F::PERMISSIONS) };
+    const { check::<F>() };
     let actor = match actor {
         Some(actor) if actor.has_perms(F::PERMISSIONS) => actor,
         _ => return Err(Error::PermissionDenied),
