@@ -10,6 +10,11 @@ the port of the Python to-do example, proven against it with rust-anything.
 - `cd examples/todo && rust-anything app replay . --build "sh recording/run-rust.sh"`
   after `cargo build --release -p todo`: must pass every recorded case.
 
+## Definition of done
+
+The replay above at 100%, plus fmt, clippy and tests. `rust-anything gate` and `app lift`
+do not apply to a Loco app: see `examples/todo/rust/DECISIONS.md` (ADR-001).
+
 ## Rules
 
 - Never edit `../django-heim`; it is the reference.

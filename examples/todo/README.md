@@ -55,3 +55,6 @@ rust-anything app replay . --build "sh recording/run-rust.sh"
 ```
 
 Both replays pass 298 of 298. The report is `rust/app-cases/replay-report.md`.
+
+The replay is the proof of done, not `rust-anything gate` or `app lift`, which need
+rust-anything's own Axum app. See [rust/DECISIONS.md](rust/DECISIONS.md).
