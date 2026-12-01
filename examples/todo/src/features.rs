@@ -51,7 +51,7 @@ pub trait NamesTodo {
 /// The actor's todo with this id. An id beyond i64 names no row at all.
 fn mine(todo: i128, actor: &Actor) -> Option<Select<todos::Entity>> {
     let id = i64::try_from(todo).ok()?;
-    Some(todos::Entity::find_by_id(id).filter(todos::Column::OwnerId.eq(actor.id)))
+    Some(todos::Entity::owned_by(actor).filter(todos::Column::Id.eq(id)))
 }
 
 async fn find_mine<F: Feature>(ctx: &Ctx<'_, F>) -> Result<Option<todos::Model>, DbErr>
@@ -149,7 +149,7 @@ impl Feature for ListTodos {
 
     async fn execute(ctx: &mut Ctx<'_, Self>) -> Result<TodoList, Error<NoFailure>> {
         // ponytail: no pagination; add limit/cursor inputs when a list outgrows one response.
-        let mut query = todos::Entity::find().filter(todos::Column::OwnerId.eq(ctx.actor.id));
+        let mut query = todos::Entity::owned_by(ctx.actor);
         if let Some(done) = ctx.inputs.done {
             query = query.filter(todos::Column::Done.eq(done));
         }

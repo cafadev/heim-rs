@@ -40,4 +40,11 @@ pub mod todos {
     pub enum Relation {}
 
     impl ActiveModelBehavior for ActiveModel {}
+
+    impl Entity {
+        /// The only todos an actor can see. Every slice reads through here.
+        pub fn owned_by(actor: &heim::Actor) -> sea_orm::Select<Entity> {
+            Entity::find().filter(Column::OwnerId.eq(actor.id))
+        }
+    }
 }
