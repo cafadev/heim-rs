@@ -4,3 +4,4 @@ pub mod app;
 pub mod features;
 pub mod migration;
 pub mod models;
+pub mod tasks;

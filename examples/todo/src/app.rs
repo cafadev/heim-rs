@@ -21,6 +21,7 @@ use sea_orm::{
 use crate::features::{CreateTodo, DeleteTodo, GetTodo, ListTodos, UpdateTodo};
 use crate::migration::Migrator;
 use crate::models::{todos, users};
+use crate::tasks::{FeatureSchema, InspectFeature};
 
 /// The catalog: every feature is registered here, explicitly.
 pub fn api() -> Api {
@@ -31,6 +32,15 @@ pub fn api() -> Api {
         .feature::<UpdateTodo>()
         .feature::<DeleteTodo>()
 }
+
+// `cargo check` reports a bad contract here, before any build.
+const _: () = {
+    heim::check::<CreateTodo>();
+    heim::check::<ListTodos>();
+    heim::check::<GetTodo>();
+    heim::check::<UpdateTodo>();
+    heim::check::<DeleteTodo>();
+};
 
 /// HTTP Basic credentials against the users table. Inactive users do not authenticate.
 pub fn authenticate<'a>(
@@ -92,7 +102,10 @@ impl Hooks for App {
         Ok(())
     }
 
-    fn register_tasks(_tasks: &mut Tasks) {}
+    fn register_tasks(tasks: &mut Tasks) {
+        tasks.register(FeatureSchema);
+        tasks.register(InspectFeature);
+    }
 
     async fn truncate(ctx: &AppContext) -> loco_rs::Result<()> {
         todos::Entity::delete_many().exec(&ctx.db).await?;

@@ -28,6 +28,8 @@ pub type Authenticate = for<'a> fn(
     &'a str,
 ) -> BoxFuture<'a, Result<Option<Actor>, DbErr>>;
 
+type Schema = fn() -> Value;
+
 type Serve = fn(DatabaseConnection, Actor, Raw) -> BoxFuture<'static, Response>;
 
 /// A feature declaration that cannot be served.
@@ -59,6 +61,7 @@ struct Route {
 #[derive(Default)]
 pub struct Api {
     entries: Vec<Entry>,
+    schemas: Vec<(&'static str, Schema)>,
 }
 
 impl Api {
@@ -69,6 +72,8 @@ impl Api {
     /// Add a feature. One without `EXPOSE` stays callable from Rust only.
     #[must_use]
     pub fn feature<F: Feature>(mut self) -> Self {
+        self.schemas
+            .push((std::any::type_name::<F>(), crate::schema::schema::<F>));
         if let Some(endpoint) = F::EXPOSE {
             self.entries.push(Entry {
                 name: std::any::type_name::<F>(),
@@ -78,6 +83,30 @@ impl Api {
             });
         }
         self
+    }
+
+    /// Every registered feature's schema, sorted by name.
+    pub fn schemas(&self) -> Vec<Value> {
+        let mut schemas = self.schemas.clone();
+        schemas.sort_by_key(|(name, _)| *name);
+        schemas.iter().map(|(_, schema)| schema()).collect()
+    }
+
+    /// One feature's schema, by its full name or, when unambiguous, its short name.
+    pub fn schema(&self, name: &str) -> Result<Value, DefinitionError> {
+        let short = |full: &str| full.rsplit("::").next() == Some(name);
+        let found: Vec<_> = self
+            .schemas
+            .iter()
+            .filter(|(full, _)| *full == name || short(full))
+            .collect();
+        match found.as_slice() {
+            [(_, schema)] => Ok(schema()),
+            [] => Err(DefinitionError(format!("No feature named {name}"))),
+            _ => Err(DefinitionError(format!(
+                "Ambiguous feature name {name}; use its full name."
+            ))),
+        }
     }
 
     /// Group features by path. Two features with one method and one route shape conflict.
