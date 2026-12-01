@@ -1,6 +1,6 @@
 # The to-do example. TODO_DB_URL points at a database; the default is a local file.
 logger:
-  enable: true
+  enable: false
   level: info
   format: compact
 

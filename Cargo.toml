@@ -1,3 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["heim", "examples/todo"]
+
+# Password hashing is slow unoptimized; tests hash on every request.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
