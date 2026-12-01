@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use async_trait::async_trait;
-use heim::{Actor, Api, BoxFuture};
+use heim::{Actor, BoxFuture};
 use loco_rs::app::{AppContext, Hooks};
 use loco_rs::bgworker::Queue;
 use loco_rs::boot::{BootResult, StartMode, create_app};
@@ -18,29 +18,10 @@ use sea_orm::{
     QueryFilter,
 };
 
-use crate::features::{CreateTodo, DeleteTodo, GetTodo, ListTodos, UpdateTodo};
+use crate::features::api;
 use crate::migration::Migrator;
 use crate::models::{todos, users};
 use crate::tasks::{FeatureSchema, InspectFeature};
-
-/// The catalog: every feature is registered here, explicitly.
-pub fn api() -> Api {
-    Api::new()
-        .feature::<CreateTodo>()
-        .feature::<ListTodos>()
-        .feature::<GetTodo>()
-        .feature::<UpdateTodo>()
-        .feature::<DeleteTodo>()
-}
-
-// `cargo check` reports a bad contract here, before any build.
-const _: () = {
-    heim::check::<CreateTodo>();
-    heim::check::<ListTodos>();
-    heim::check::<GetTodo>();
-    heim::check::<UpdateTodo>();
-    heim::check::<DeleteTodo>();
-};
 
 /// HTTP Basic credentials against the users table. Inactive users do not authenticate.
 pub fn authenticate<'a>(

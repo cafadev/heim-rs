@@ -6,7 +6,7 @@ use loco_rs::app::AppContext;
 use loco_rs::task::{Task, TaskInfo, Vars};
 use serde_json::Value;
 
-use crate::app::api;
+use crate::features::api;
 
 fn schemas(vars: &Vars) -> loco_rs::Result<Vec<Value>> {
     match vars.cli_arg("feature") {
