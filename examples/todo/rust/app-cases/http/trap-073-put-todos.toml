@@ -1,0 +1,16 @@
+[request]
+method = "PUT"
+path = "/todos/0"
+body = '{"title": "x"}'
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"
+www-authenticate = 'Basic realm="api"'

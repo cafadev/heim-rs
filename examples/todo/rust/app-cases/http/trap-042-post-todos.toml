@@ -1,0 +1,17 @@
+[request]
+method = "POST"
+path = "/todos"
+body = '{"n":9007199254740993,"f":1e21,"t":0.1,"neg":-7}'
+
+[request.headers]
+Accept = "text/html"
+Authorization = "Basic YWxpY2U6YWxpY2U="
+Content-Type = "application/json"
+
+[response]
+status = 406
+optional_headers = []
+
+[response.headers]
+allow = "POST, GET, OPTIONS"
+content-type = "application/json"

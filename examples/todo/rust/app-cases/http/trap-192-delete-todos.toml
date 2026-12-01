@@ -1,0 +1,14 @@
+[request]
+method = "DELETE"
+path = "/todos/18446744073709551616"
+
+[request.headers]
+Authorization = "Basic Ym9iOmJvYg=="
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"

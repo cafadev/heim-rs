@@ -1,0 +1,1 @@
+{"name":"Feature","description":"Every feature exposed on one path; the request method picks the feature.","renders":["application/json"],"parses":["application/json"]}

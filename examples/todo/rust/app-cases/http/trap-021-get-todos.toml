@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/todos/h%C3%A9llo%20w%C3%B6rld"
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"

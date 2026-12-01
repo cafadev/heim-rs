@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/todos"
+body = "hi"
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+Content-Type = "text/plain"
+
+[response]
+status = 415
+optional_headers = []
+
+[response.headers]
+allow = "POST, GET, OPTIONS"
+content-type = "application/json"

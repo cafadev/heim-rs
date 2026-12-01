@@ -1,0 +1,16 @@
+[request]
+method = "PATCH"
+path = "/todos/%E6%97%A5%E6%9C%AC%E8%AA%9E"
+body = '{"color": "red"}'
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+Content-Type = "application/json"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"

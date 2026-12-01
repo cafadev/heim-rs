@@ -1,0 +1,61 @@
+{"name": "a01-anonymous-is-401", "method": "GET", "path": "/todos", "headers": {}}
+{"name": "a02-wrong-password-is-401", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6d3Jvbmc="}}
+{"name": "a03-inactive-user-is-401", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic Y2Fyb2w6Y2Fyb2w="}}
+{"name": "a04-basic-without-credentials", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic"}}
+{"name": "a05-basic-not-base64", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic !!!"}}
+{"name": "a06-other-scheme-is-anonymous", "method": "GET", "path": "/todos", "headers": {"Authorization": "Bearer abc"}}
+{"name": "a07-anonymous-put-is-401-not-405", "method": "PUT", "path": "/todos/1", "headers": {"Content-Type": "application/json"}, "body": "{\"title\": \"x\"}"}
+{"name": "b01-create-returns-the-todo", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"Buy milk\"}"}
+{"name": "b02-bob-creates-his-own", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic Ym9iOmJvYg==", "Content-Type": "application/json"}, "body": "{\"title\": \"not mine\"}"}
+{"name": "b03-create-second", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"second\"}"}
+{"name": "b04-create-trims-whitespace", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"  padded  \"}"}
+{"name": "b05-create-non-ascii", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"Café ☕ 你好 🦀\"}"}
+{"name": "b06-create-number-title-is-text", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": 5}"}
+{"name": "b07-create-without-title", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "b08-create-null-title", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": null}"}
+{"name": "b09-create-blank-title", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"   \"}"}
+{"name": "b10-create-title-too-long", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"}
+{"name": "b11-create-title-max-length", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}"}
+{"name": "b12-create-bool-title", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": true}"}
+{"name": "b13-create-null-character", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"a\\u0000b\"}"}
+{"name": "b14-create-unknown-field", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"x\", \"owner\": 2}"}
+{"name": "b15-create-actor-is-reserved", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"x\", \"actor\": 2}"}
+{"name": "b16-create-body-is-a-list", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "[1, 2]"}
+{"name": "b17-create-text-plain-is-415", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "text/plain"}, "body": "hi"}
+{"name": "b18-create-without-body", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "b19-create-accept-html-is-406", "method": "POST", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json", "Accept": "text/html"}, "body": "{\"title\": \"x\"}"}
+{"name": "c01-list-only-mine-in-order", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c02-bob-lists-his", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic Ym9iOmJvYg=="}}
+{"name": "c03-mark-first-done", "method": "PATCH", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"done\": true}"}
+{"name": "c04-list-done-true", "method": "GET", "path": "/todos?done=true", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c05-list-done-false", "method": "GET", "path": "/todos?done=false", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c06-list-done-1", "method": "GET", "path": "/todos?done=1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c07-list-repeated-key", "method": "GET", "path": "/todos?done=true&done=false", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c08-list-done-invalid", "method": "GET", "path": "/todos?done=maybe", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c09-list-unknown-key", "method": "GET", "path": "/todos?page=2", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "c10-list-done-empty", "method": "GET", "path": "/todos?done=", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d01-get-one", "method": "GET", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d02-bob-get-alices-is-404", "method": "GET", "path": "/todos/1", "headers": {"Authorization": "Basic Ym9iOmJvYg=="}}
+{"name": "d03-bob-patch-alices-is-404", "method": "PATCH", "path": "/todos/1", "headers": {"Authorization": "Basic Ym9iOmJvYg==", "Content-Type": "application/json"}, "body": "{\"done\": false}"}
+{"name": "d04-bob-delete-alices-is-404", "method": "DELETE", "path": "/todos/1", "headers": {"Authorization": "Basic Ym9iOmJvYg=="}}
+{"name": "d05-get-missing-is-404", "method": "GET", "path": "/todos/999", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d06-get-path-not-int", "method": "GET", "path": "/todos/abc", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d07-get-path-zero", "method": "GET", "path": "/todos/0", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d08-get-path-decimal-zero", "method": "GET", "path": "/todos/1.0", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "d09-get-query-repeats-path", "method": "GET", "path": "/todos/1?todo=3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "e01-patch-title-keeps-done", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"Buy oat milk\"}"}
+{"name": "e02-patch-done-keeps-title", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"done\": \"yes\"}"}
+{"name": "e03-patch-nothing", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "e04-patch-body-repeats-path", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"todo\": 1, \"done\": false}"}
+{"name": "e05-patch-several-errors", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"\", \"done\": \"nope\"}"}
+{"name": "e06-patch-null-done", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"done\": null}"}
+{"name": "e07-patch-unknown-and-invalid", "method": "PATCH", "path": "/todos/abc", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"color\": \"red\"}"}
+{"name": "e08-patch-done-false-number", "method": "PATCH", "path": "/todos/3", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"done\": 0}"}
+{"name": "f01-put-is-405", "method": "PUT", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U=", "Content-Type": "application/json"}, "body": "{\"title\": \"x\"}"}
+{"name": "f02-delete-collection-is-405", "method": "DELETE", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "f03-trailing-slash-is-404", "method": "GET", "path": "/todos/", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "f04-options-describes-the-view", "method": "OPTIONS", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "g01-delete-is-204", "method": "DELETE", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "g02-deleted-is-404", "method": "GET", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "g03-delete-again-is-404", "method": "DELETE", "path": "/todos/1", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}
+{"name": "g04-list-after-delete", "method": "GET", "path": "/todos", "headers": {"Authorization": "Basic YWxpY2U6YWxpY2U="}}

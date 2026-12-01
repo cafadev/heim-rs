@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/todos?done=true&done=%C4%B1l%C4%B1k%20%C4%B1rmak"
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+allow = "POST, GET, OPTIONS"
+content-type = "application/json"

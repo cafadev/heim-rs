@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/todos/9007199254740993"
+
+[request.headers]
+Authorization = "Basic Ym9iOmJvYg=="
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"

@@ -1,0 +1,16 @@
+[request]
+method = "PATCH"
+path = "/todos/2147483648"
+body = '{"todo": 1, "done": false}'
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+Content-Type = "application/json"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+allow = "DELETE, GET, PATCH, OPTIONS"
+content-type = "application/json"

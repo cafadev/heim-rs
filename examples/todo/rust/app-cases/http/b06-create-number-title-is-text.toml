@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/todos"
+body = '{"title": 5}'
+
+[request.headers]
+Authorization = "Basic YWxpY2U6YWxpY2U="
+Content-Type = "application/json"
+
+[response]
+status = 201
+optional_headers = []
+
+[response.headers]
+allow = "POST, GET, OPTIONS"
+content-type = "application/json"

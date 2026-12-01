@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/todos"
+
+[request.headers]
+Authorization = "Bearer abc"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+allow = "POST, GET, OPTIONS"
+content-type = "application/json"
+www-authenticate = 'Basic realm="api"'
