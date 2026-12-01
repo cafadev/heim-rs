@@ -1,0 +1,20 @@
+[package]
+name = "todo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "todo"
+path = "src/main.rs"
+
+[dependencies]
+heim = { path = "../../heim" }
+loco-rs = { version = "1.4", default-features = false, features = ["cli", "with-db", "db-sqlite", "auth"] }
+sea-orm = { version = "2.0", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
+sea-orm-migration = { version = "2.0", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+async-trait = "0.1"
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

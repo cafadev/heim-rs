@@ -1,0 +1,26 @@
+# The to-do example. TODO_DB_URL points at a database; the default is a local file.
+logger:
+  enable: true
+  level: info
+  format: compact
+
+server:
+  port: <%= get_env(name="PORT", default="5150") %>
+  binding: 127.0.0.1
+  host: http://localhost
+  # Heim answers every request itself, so Loco adds no middleware.
+  middlewares: {}
+
+database:
+  uri: <%= get_env(name="TODO_DB_URL", default="sqlite://todo.sqlite?mode=rwc") %>
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  # One SQLite connection: requests queue for it instead of meeting "database is locked".
+  max_connections: 1
+  auto_migrate: true
+
+# No background jobs: run any inline.
+workers:
+  mode: ForegroundBlocking
