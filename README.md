@@ -29,7 +29,7 @@ impl Feature for UpdateTodo {
 }
 ```
 
-The whole example is [examples/todo/src/features.rs](examples/todo/src/features.rs).
+The whole example is [examples/todo/src/features/](examples/todo/src/features/), one module per feature.
 
 ## Python declaration to Rust
 

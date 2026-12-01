@@ -38,6 +38,35 @@ The same as the Python example. Every request needs HTTP Basic auth.
 | Body that is not JSON | 415 | `{"detail": ...}` |
 | Unknown path | 404 | Django's plain HTML page |
 
+## Layout
+
+Vertical slices, as in django-heim: each feature is one module that holds its inputs, output,
+rules, writes and route. Adding a feature means adding a module and listing it in `features!`.
+
+```
+src/
+  features/
+    create_todo.rs   POST   /todos
+    list_todos.rs    GET    /todos
+    get_todo.rs      GET    /todos/{todo}
+    update_todo.rs   PATCH  /todos/{todo}
+    delete_todo.rs   DELETE /todos/{todo}
+    shared.rs        TodoItem, TodoFailure and the todo_must_be_mine rule
+    mod.rs           features!(...), the one list: api() and the const checks
+  models.rs          users, todos and todos::Entity::owned_by(actor), the one ownership query
+  app.rs             Loco hooks: no Loco routes or middleware, Basic auth, demo users
+  tasks.rs           feature_schema and inspect_feature
+tests/http/
+  <feature>.rs       one HTTP test module per slice
+  routes.rs          auth and 405, which no slice owns
+  common.rs          a booted app on its own SQLite file, and a Basic-auth client
+recording/           start scripts and the cases rust-anything records
+rust/                the recording, the replay report and DECISIONS.md
+```
+
+The ORM is the persistence layer. There is no repository on top: Heim's `WRITES` already
+checks every write, and a second layer over one database would only add code.
+
 ## Proof: rust-anything
 
 `recording/` starts each app on a throwaway SQLite database with the same three users.
