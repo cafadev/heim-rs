@@ -12,16 +12,58 @@ use serde_json::{Map, Number, Value};
 /// Raw inputs as they arrive: a JSON object, or query and path values as JSON strings.
 pub type Raw = Map<String, Value>;
 
-/// Issue codes per input name, in the order they were found.
+/// One reason an input was refused: a stable code, and the message Django REST
+/// framework gives for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Issue {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl Issue {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// An issue the transport raises, with its fixed message.
+    fn transport(code: &'static str) -> Self {
+        let message = match code {
+            "unknown" => "This input is not accepted.",
+            "multiple" => "This input was sent more than once.",
+            "path_parameter" => "This input is set by the path.",
+            "invalid" => "Invalid data. Expected a dictionary.",
+            _ => "Invalid input.",
+        };
+        Self::new(code, message)
+    }
+}
+
+/// Issues per input name, in the order they were found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Issues(Vec<(String, Vec<&'static str>)>);
+pub struct Issues(Vec<(String, Vec<Issue>)>);
 
 impl Issues {
-    pub fn push(&mut self, name: &str, code: &'static str) {
+    pub fn push(&mut self, name: &str, issue: Issue) {
         match self.0.iter_mut().find(|(n, _)| n == name) {
-            Some((_, codes)) => codes.push(code),
-            None => self.0.push((name.to_owned(), vec![code])),
+            Some((_, issues)) => issues.push(issue),
+            None => self.0.push((name.to_owned(), vec![issue])),
         }
+    }
+
+    /// Django REST framework's error body: `{"name": ["message", ...]}`.
+    pub fn drf(&self) -> Value {
+        Value::Object(
+            self.0
+                .iter()
+                .map(|(name, issues)| {
+                    let messages = issues.iter().map(|i| Value::String(i.message.clone()));
+                    (name.clone(), Value::Array(messages.collect()))
+                })
+                .collect(),
+        )
     }
 
     pub fn is_empty(&self) -> bool {
@@ -32,11 +74,19 @@ impl Issues {
     pub fn each(names: impl IntoIterator<Item = String>, code: &'static str) -> Self {
         let mut names: Vec<String> = names.into_iter().collect();
         names.sort();
-        Self(names.into_iter().map(|n| (n, vec![code])).collect())
+        Self(
+            names
+                .into_iter()
+                .map(|n| (n, vec![Issue::transport(code)]))
+                .collect(),
+        )
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &[&'static str])> {
-        self.0.iter().map(|(n, c)| (n.as_str(), c.as_slice()))
+    /// Each name with its issue codes.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, Vec<&'static str>)> {
+        self.0
+            .iter()
+            .map(|(n, issues)| (n.as_str(), issues.iter().map(|i| i.code).collect()))
     }
 }
 
@@ -48,8 +98,8 @@ impl Serialize for Issues {
             code: &'static str,
         }
         let mut map = serializer.serialize_map(Some(self.0.len()))?;
-        for (name, codes) in &self.0 {
-            let codes: Vec<Code> = codes.iter().map(|&code| Code { code }).collect();
+        for (name, issues) in &self.0 {
+            let codes: Vec<Code> = issues.iter().map(|i| Code { code: i.code }).collect();
             map.serialize_entry(name, &codes)?;
         }
         map.end()
@@ -85,7 +135,7 @@ pub struct Spec {
 /// One scalar kind: how a raw JSON value becomes a Rust value.
 pub trait Kind: Copy + Send + Sync + 'static {
     type Value: Send + Sync + 'static;
-    fn parse(&self, value: &Value) -> Result<Self::Value, Vec<&'static str>>;
+    fn parse(&self, value: &Value) -> Result<Self::Value, Vec<Issue>>;
     fn spec(&self) -> Spec;
 }
 
@@ -144,16 +194,16 @@ impl<K: Kind, T: Slot<K::Value>> Field<K, T> {
     /// The parsed value, or `None` after recording why it is missing or invalid.
     pub fn take(&self, name: &str, raw: &Raw, issues: &mut Issues) -> Option<T> {
         let found = match raw.get(name) {
-            None if self.required => Err(vec!["required"]),
+            None if self.required => Err(vec![Issue::new("required", "This field is required.")]),
             None => return T::absent(),
-            Some(Value::Null) => Err(vec!["null"]),
+            Some(Value::Null) => Err(vec![Issue::new("null", "This field may not be null.")]),
             Some(value) => self.kind.parse(value),
         };
         match found {
             Ok(value) => Some(T::present(value)),
-            Err(codes) => {
-                for code in codes {
-                    issues.push(name, code);
+            Err(found) => {
+                for issue in found {
+                    issues.push(name, issue);
                 }
                 None
             }
@@ -207,31 +257,40 @@ impl<T> Field<Char, T> {
 impl Kind for Char {
     type Value = String;
 
-    fn parse(&self, value: &Value) -> Result<String, Vec<&'static str>> {
+    fn parse(&self, value: &Value) -> Result<String, Vec<Issue>> {
         let text = match value {
             Value::String(text) => text.clone(),
             Value::Number(number) => python_number(number),
-            _ => return Err(vec!["invalid"]),
+            _ => return Err(vec![Issue::new("invalid", "Not a valid string.")]),
         };
         let text = python_strip(&text);
         if text.is_empty() {
-            return Err(vec!["blank"]);
+            return Err(vec![Issue::new("blank", "This field may not be blank.")]);
         }
         let length = text.chars().count();
-        let mut codes = Vec::new();
-        if self.max_length.is_some_and(|max| length > max) {
-            codes.push("max_length");
+        let mut issues = Vec::new();
+        if let Some(max) = self.max_length.filter(|max| length > *max) {
+            issues.push(Issue::new(
+                "max_length",
+                format!("Ensure this field has no more than {max} characters."),
+            ));
         }
-        if self.min_length.is_some_and(|min| length < min) {
-            codes.push("min_length");
+        if let Some(min) = self.min_length.filter(|min| length < *min) {
+            issues.push(Issue::new(
+                "min_length",
+                format!("Ensure this field has at least {min} characters."),
+            ));
         }
         if text.contains('\0') {
-            codes.push("null_characters_not_allowed");
+            issues.push(Issue::new(
+                "null_characters_not_allowed",
+                "Null characters are not allowed.",
+            ));
         }
-        if codes.is_empty() {
+        if issues.is_empty() {
             Ok(text.to_owned())
         } else {
-            Err(codes)
+            Err(issues)
         }
     }
 
@@ -258,7 +317,7 @@ const FALSE: [&str; 6] = ["f", "n", "no", "false", "off", "0"];
 impl Kind for Boolean {
     type Value = bool;
 
-    fn parse(&self, value: &Value) -> Result<bool, Vec<&'static str>> {
+    fn parse(&self, value: &Value) -> Result<bool, Vec<Issue>> {
         let found = match value {
             Value::Bool(b) => Some(*b),
             Value::String(text) => {
@@ -279,7 +338,7 @@ impl Kind for Boolean {
             },
             _ => None,
         };
-        found.ok_or_else(|| vec!["invalid"])
+        found.ok_or_else(|| vec![Issue::new("invalid", "Must be a valid boolean.")])
     }
 
     fn spec(&self) -> Spec {
@@ -318,27 +377,37 @@ const MAX_STRING_LENGTH: usize = 1000;
 impl Kind for Integer {
     type Value = i128;
 
-    fn parse(&self, value: &Value) -> Result<i128, Vec<&'static str>> {
+    fn parse(&self, value: &Value) -> Result<i128, Vec<Issue>> {
+        let invalid = || vec![Issue::new("invalid", "A valid integer is required.")];
         let text = match value {
             Value::String(text) if text.chars().count() > MAX_STRING_LENGTH => {
-                return Err(vec!["max_string_length"]);
+                return Err(vec![Issue::new(
+                    "max_string_length",
+                    "String value too large.",
+                )]);
             }
             Value::String(text) => text.clone(),
             Value::Number(number) => python_number(number),
-            _ => return Err(vec!["invalid"]),
+            _ => return Err(invalid()),
         };
-        let number = python_int(strip_decimal_zeros(&text)).ok_or_else(|| vec!["invalid"])?;
-        let mut codes = Vec::new();
-        if self.max_value.is_some_and(|max| number > max) {
-            codes.push("max_value");
+        let number = python_int(strip_decimal_zeros(&text)).ok_or_else(invalid)?;
+        let mut issues = Vec::new();
+        if let Some(max) = self.max_value.filter(|max| number > *max) {
+            issues.push(Issue::new(
+                "max_value",
+                format!("Ensure this value is less than or equal to {max}."),
+            ));
         }
-        if self.min_value.is_some_and(|min| number < min) {
-            codes.push("min_value");
+        if let Some(min) = self.min_value.filter(|min| number < *min) {
+            issues.push(Issue::new(
+                "min_value",
+                format!("Ensure this value is greater than or equal to {min}."),
+            ));
         }
-        if codes.is_empty() {
+        if issues.is_empty() {
             Ok(number)
         } else {
-            Err(codes)
+            Err(issues)
         }
     }
 
@@ -494,7 +563,7 @@ mod tests {
         let mut issues = Issues::default();
         field
             .take("f", raw.as_object().unwrap(), &mut issues)
-            .ok_or_else(|| issues.iter().next().unwrap().1.to_vec())
+            .ok_or_else(|| issues.iter().next().unwrap().1)
     }
 
     #[test]
@@ -581,6 +650,28 @@ mod tests {
     }
 
     #[test]
+    fn issues_render_as_drf_messages() {
+        let raw = json!({ "title": "abcdef", "done": "maybe", "n": "0", "s": null });
+        let raw = raw.as_object().unwrap();
+        let mut issues = Issues::default();
+        char().max_length(5).take("title", raw, &mut issues);
+        boolean().take("done", raw, &mut issues);
+        integer().min_value(1).take("n", raw, &mut issues);
+        char().take("s", raw, &mut issues);
+        char().take("missing", raw, &mut issues);
+        assert_eq!(
+            issues.drf(),
+            json!({
+                "title": ["Ensure this field has no more than 5 characters."],
+                "done": ["Must be a valid boolean."],
+                "n": ["Ensure this value is greater than or equal to 1."],
+                "s": ["This field may not be null."],
+                "missing": ["This field is required."],
+            })
+        );
+    }
+
+    #[test]
     fn floats_print_like_python() {
         assert_eq!(python_float(1.5), "1.5");
         assert_eq!(python_float(3.0), "3.0");
@@ -593,9 +684,9 @@ mod tests {
     #[test]
     fn issues_serialize_in_order() {
         let mut issues = Issues::default();
-        issues.push("title", "blank");
-        issues.push("done", "invalid");
-        issues.push("title", "max_length");
+        issues.push("title", Issue::new("blank", "b"));
+        issues.push("done", Issue::new("invalid", "i"));
+        issues.push("title", Issue::new("max_length", "m"));
         assert_eq!(
             serde_json::to_string(&issues).unwrap(),
             r#"{"title":[{"code":"blank"},{"code":"max_length"}],"done":[{"code":"invalid"}]}"#

@@ -21,4 +21,4 @@ pub use feature::{
 };
 pub use guard::{Db, Write};
 pub use http::{Api, Authenticate, DefinitionError};
-pub use input::Inputs;
+pub use input::{Inputs, Issue, Issues};
