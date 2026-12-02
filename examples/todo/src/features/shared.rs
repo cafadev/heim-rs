@@ -48,7 +48,9 @@ fn mine(todo: i128, actor: &Actor) -> Option<Select<todos::Entity>> {
     Some(todos::Entity::owned_by(actor).filter(todos::Column::Id.eq(id)))
 }
 
-async fn find_mine<F: Feature>(ctx: &Ctx<'_, F>) -> Result<Option<todos::Model>, DbErr>
+async fn find_mine<F: Feature<Actor = Actor>>(
+    ctx: &Ctx<'_, F>,
+) -> Result<Option<todos::Model>, DbErr>
 where
     F::Inputs: NamesTodo,
 {
@@ -58,7 +60,9 @@ where
     }
 }
 
-fn todo_must_be_mine<'c, 'a, F: Feature>(ctx: &'c Ctx<'a, F>) -> BoxFuture<'c, Result<bool, DbErr>>
+fn todo_must_be_mine<'c, 'a, F: Feature<Actor = Actor>>(
+    ctx: &'c Ctx<'a, F>,
+) -> BoxFuture<'c, Result<bool, DbErr>>
 where
     F::Inputs: NamesTodo,
 {
@@ -66,7 +70,7 @@ where
 }
 
 /// The rule every feature on one todo starts with.
-pub(super) const fn mine_rule<F: Feature<Failure = TodoFailure>>() -> Rule<F>
+pub(super) const fn mine_rule<F: Feature<Actor = Actor, Failure = TodoFailure>>() -> Rule<F>
 where
     F::Inputs: NamesTodo,
 {
@@ -78,7 +82,7 @@ where
 }
 
 /// Load the todo a rule has already found; gone since then answers like missing.
-pub(super) async fn load<F: Feature<Failure = TodoFailure>>(
+pub(super) async fn load<F: Feature<Actor = Actor, Failure = TodoFailure>>(
     ctx: &Ctx<'_, F>,
 ) -> Result<todos::Model, Error<TodoFailure>>
 where

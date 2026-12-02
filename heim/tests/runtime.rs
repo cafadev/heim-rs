@@ -86,6 +86,7 @@ heim::failures! {
 struct AddNote;
 
 impl Feature for AddNote {
+    type Actor = heim::Actor;
     type Inputs = Text;
     type Output = i64;
     type Failure = NoteFailure;
@@ -129,6 +130,7 @@ impl heim::Effects for Sent {
 struct Sneaky;
 
 impl Feature for Sneaky {
+    type Actor = heim::Actor;
     type Inputs = Text;
     type Output = ();
     type Failure = NoFailure;
@@ -149,6 +151,7 @@ impl Feature for Sneaky {
 struct RuleWriter;
 
 impl Feature for RuleWriter {
+    type Actor = heim::Actor;
     type Inputs = Text;
     type Output = ();
     type Failure = NoteFailure;
@@ -245,6 +248,7 @@ macro_rules! exposed {
     ($name:ident, $inputs:ty, $endpoint:expr) => {
         struct $name;
         impl Feature for $name {
+            type Actor = heim::Actor;
             type Inputs = $inputs;
             type Output = ();
             type Failure = NoFailure;
@@ -312,4 +316,85 @@ fn routes_conflict_on_method_and_shape() {
         renamed.0,
         "Duplicate feature route: GET /notes/{id} conflicts with /notes/{text}"
     );
+}
+
+/// An app's own caller: a UUID-style id, no Django permissions, and a
+/// transaction it binds itself, as a tenant-aware app does for row-level security.
+struct Member {
+    id: String,
+    begun: std::sync::Arc<AtomicUsize>,
+}
+
+impl heim::Principal for Member {
+    fn is_active(&self) -> bool {
+        true
+    }
+
+    fn has_perms(&self, permissions: &[&str]) -> bool {
+        permissions.is_empty()
+    }
+
+    fn begin<'a>(
+        &'a self,
+        db: &'a DatabaseConnection,
+    ) -> heim::BoxFuture<'a, Result<sea_orm::DatabaseTransaction, sea_orm::DbErr>> {
+        Box::pin(async move {
+            use sea_orm::TransactionTrait;
+            let tx = db.begin().await?;
+            // Stands in for `SET LOCAL app.current_org_id`.
+            tx.execute_unprepared("CREATE TEMP TABLE IF NOT EXISTS bound (who TEXT)")
+                .await?;
+            self.begun.fetch_add(1, Ordering::SeqCst);
+            Ok(tx)
+        })
+    }
+}
+
+heim::inputs! { pub struct MemberNoteInputs { text: String = char() } }
+
+/// A DRF-style feature: an app's caller, and undeclared inputs dropped.
+struct MemberNote;
+
+impl Feature for MemberNote {
+    type Actor = Member;
+    type Inputs = MemberNoteInputs;
+    type Output = String;
+    type Failure = NoFailure;
+    type Effects = NoEffects;
+    const PERMISSIONS: &'static [&'static str] = &[];
+    const WRITES: &'static [Write] = &[Write::create::<notes::Entity>()];
+    const RULES: &'static [Rule<Self>] = &[];
+    const EXPOSE: Option<Endpoint<Self>> = None;
+    const IGNORE_UNKNOWN: bool = true;
+
+    async fn execute(ctx: &mut Ctx<'_, Self>) -> Result<String, Error<NoFailure>> {
+        notes::ActiveModel {
+            text: Set(ctx.inputs.text.clone()),
+            ..Default::default()
+        }
+        .insert(ctx.db())
+        .await?;
+        Ok(format!("{} wrote {}", ctx.actor.id, ctx.inputs.text))
+    }
+}
+
+#[tokio::test]
+async fn an_apps_own_caller_opens_the_transaction_and_unknown_inputs_are_dropped() {
+    let db = db().await;
+    let member = Member {
+        id: "00000000-0000-4000-8000-000000000001".into(),
+        begun: std::sync::Arc::default(),
+    };
+    let raw: Map<String, Value> = json!({ "text": "hi", "ignored": 1 })
+        .as_object()
+        .unwrap()
+        .clone();
+    let output = run::<MemberNote>(&db, Some(&member), raw).await.unwrap();
+    assert_eq!(output, "00000000-0000-4000-8000-000000000001 wrote hi");
+    assert_eq!(
+        member.begun.load(Ordering::SeqCst),
+        1,
+        "the caller's begin opened it"
+    );
+    assert_eq!(count(&db).await, 1);
 }

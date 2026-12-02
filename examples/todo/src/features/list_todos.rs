@@ -22,6 +22,7 @@ pub struct TodoList {
 pub struct ListTodos;
 
 impl Feature for ListTodos {
+    type Actor = heim::Actor;
     type Inputs = ListTodosInputs;
     type Output = TodoList;
     type Failure = NoFailure;
