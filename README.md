@@ -16,6 +16,7 @@ heim::inputs! {
 }
 
 impl Feature for UpdateTodo {
+    type Actor = heim::Actor;
     type Inputs = UpdateTodoInputs;
     type Output = TodoItem;
     type Failure = TodoFailure;
@@ -59,6 +60,19 @@ compiler checks. Each one fails for its own reason, not a typo.
 `cargo check` reports the const checks only for features listed in a
 `const _: () = heim::check::<MyFeature>();` item. `cargo build` reports them for every
 registered feature.
+
+## Beyond django-heim
+
+An app with its own users and HTTP conventions keeps the contract and brings its own caller:
+
+- `type Actor` names who may call a feature. `heim::Actor` is django-heim's user; an app
+  implements `heim::Principal` for its own (a UUID user, say) and can open the feature's
+  transaction itself, for example to bind a tenant for row-level security.
+- `const IGNORE_UNKNOWN: bool = true` drops undeclared inputs, as a Django REST framework
+  serializer does, instead of refusing them as django-heim does.
+
+`Api`, the built-in HTTP adapter, answers as django-heim and takes `heim::Actor` features. An
+app with another wire format calls `heim::run` from its own handlers.
 
 ## HTTP
 

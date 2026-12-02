@@ -71,7 +71,7 @@ impl Api {
 
     /// Add a feature. One without `EXPOSE` stays callable from Rust only.
     #[must_use]
-    pub fn feature<F: Feature>(mut self) -> Self {
+    pub fn feature<F: Feature<Actor = Actor>>(mut self) -> Self {
         self.schemas
             .push((std::any::type_name::<F>(), crate::schema::schema::<F>));
         if let Some(endpoint) = F::EXPOSE {
@@ -403,7 +403,7 @@ fn credentials(header: Option<&[u8]>) -> Credentials {
     }
 }
 
-fn serve<F: Feature>(
+fn serve<F: Feature<Actor = Actor>>(
     db: DatabaseConnection,
     actor: Actor,
     raw: Raw,

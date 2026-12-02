@@ -4,7 +4,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
 use serde::Serialize;
 
 use crate::endpoint::Endpoint;
@@ -14,7 +14,26 @@ use crate::input::{Inputs, Issues, Raw};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// The authenticated caller. Never an input: the transport supplies it.
+/// Who calls a feature. Never an input: the transport supplies it.
+///
+/// [`Actor`] is Django's user, as django-heim sees it. An app with its own users
+/// implements this for its own type, and can bind the feature's transaction to
+/// the caller, for example to a tenant for row-level security.
+pub trait Principal: Send + Sync + 'static {
+    /// An inactive caller is refused before anything runs.
+    fn is_active(&self) -> bool;
+    /// Django's `has_perms`: whether the caller holds every permission.
+    fn has_perms(&self, permissions: &[&str]) -> bool;
+    /// Open the transaction the feature runs in. The default is a plain `BEGIN`.
+    fn begin<'a>(
+        &'a self,
+        db: &'a DatabaseConnection,
+    ) -> BoxFuture<'a, Result<DatabaseTransaction, DbErr>> {
+        Box::pin(db.begin())
+    }
+}
+
+/// Django's user: the caller django-heim authenticates.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     pub id: i64,
@@ -24,9 +43,13 @@ pub struct Actor {
     pub permissions: Vec<String>,
 }
 
-impl Actor {
+impl Principal for Actor {
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
     /// Django's `has_perms`: an active superuser has every permission.
-    pub fn has_perms(&self, permissions: &[&str]) -> bool {
+    fn has_perms(&self, permissions: &[&str]) -> bool {
         self.active
             && (self.superuser
                 || permissions
@@ -66,6 +89,8 @@ pub struct Rule<F: Feature> {
 
 /// One business operation with an explicit contract.
 pub trait Feature: Sized + Send + Sync + 'static {
+    /// Who may call it: [`Actor`] for django-heim's users, or the app's own.
+    type Actor: Principal;
     type Inputs: Inputs;
     type Output: Serialize + Send;
     type Failure: Failure;
@@ -77,6 +102,9 @@ pub trait Feature: Sized + Send + Sync + 'static {
     const RULES: &'static [Rule<Self>];
     /// `None`: callable from Rust only.
     const EXPOSE: Option<Endpoint<Self>>;
+    /// Drop inputs the feature does not declare instead of refusing them, as a
+    /// Django REST framework serializer does. django-heim refuses them.
+    const IGNORE_UNKNOWN: bool = false;
 
     fn execute(
         ctx: &mut Ctx<'_, Self>,
@@ -85,7 +113,7 @@ pub trait Feature: Sized + Send + Sync + 'static {
 
 /// What a feature sees: the actor, the parsed inputs and the guarded transaction.
 pub struct Ctx<'a, F: Feature> {
-    pub actor: &'a Actor,
+    pub actor: &'a F::Actor,
     pub inputs: F::Inputs,
     db: Db<'a>,
     effects: Vec<F::Effects>,
@@ -149,7 +177,7 @@ pub const fn check<F: Feature>() {
 /// Run a feature: authorize, validate, then rules and `execute` in one transaction.
 pub async fn run<F: Feature>(
     db: &DatabaseConnection,
-    actor: Option<&Actor>,
+    actor: Option<&F::Actor>,
     raw: Raw,
 ) -> Result<F::Output, Error<F::Failure>> {
     run_then::<F, ()>(db, actor, raw, |_| Ok(()))
@@ -160,7 +188,7 @@ pub async fn run<F: Feature>(
 /// `run`, with `finish` called on the Output before the commit: a failure there rolls back.
 pub(crate) async fn run_then<F: Feature, T>(
     db: &DatabaseConnection,
-    actor: Option<&Actor>,
+    actor: Option<&F::Actor>,
     raw: Raw,
     finish: impl FnOnce(&F::Output) -> Result<T, String> + Send,
 ) -> Result<(F::Output, T), Error<F::Failure>> {
@@ -174,12 +202,12 @@ pub(crate) async fn run_then<F: Feature, T>(
         .filter(|k| !F::Inputs::NAMES.contains(&k.as_str()))
         .cloned()
         .collect();
-    if !unknown.is_empty() {
+    if !unknown.is_empty() && !F::IGNORE_UNKNOWN {
         return Err(Error::Input(Issues::each(unknown, "unknown")));
     }
     let inputs = F::Inputs::parse(&raw).map_err(Error::Input)?;
 
-    let tx = db.begin().await?;
+    let tx = actor.begin(db).await?;
     let mut ctx = Ctx::<F> {
         actor,
         inputs,

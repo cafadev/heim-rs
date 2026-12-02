@@ -22,6 +22,7 @@ impl NamesTodo for DeleteTodoInputs {
 pub struct DeleteTodo;
 
 impl Feature for DeleteTodo {
+    type Actor = heim::Actor;
     type Inputs = DeleteTodoInputs;
     type Output = NoContent;
     type Failure = TodoFailure;

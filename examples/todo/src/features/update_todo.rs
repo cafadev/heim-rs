@@ -25,6 +25,7 @@ impl NamesTodo for UpdateTodoInputs {
 pub struct UpdateTodo;
 
 impl Feature for UpdateTodo {
+    type Actor = heim::Actor;
     type Inputs = UpdateTodoInputs;
     type Output = TodoItem;
     type Failure = TodoFailure;

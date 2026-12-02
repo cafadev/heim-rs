@@ -7,6 +7,7 @@
 //! heim::inputs! { pub struct Hello { name: String = char() } }
 //! pub struct Greet;
 //! impl Feature for Greet {
+//!     type Actor = heim::Actor;
 //!     type Inputs = Hello;
 //!     type Output = String;
 //!     type Failure = NoFailure;
@@ -30,6 +31,7 @@
 //! # heim::inputs! { pub struct Hello { name: String = char() } }
 //! # pub struct Greet;
 //! # impl Feature for Greet {
+//! #     type Actor = heim::Actor;
 //! #     type Inputs = Hello;
 //! #     type Output = String;
 //! #     type Failure = NoFailure;
@@ -58,6 +60,7 @@
 //! }
 //! # pub struct Greet;
 //! # impl Feature for Greet {
+//! #     type Actor = heim::Actor;
 //! #     type Inputs = Hello;
 //! #     type Output = String;
 //! #     type Failure = NoFailure;
@@ -81,6 +84,7 @@
 //! # heim::inputs! { pub struct Hello { name: String = char() } }
 //! # pub struct Greet;
 //! # impl Feature for Greet {
+//! #     type Actor = heim::Actor;
 //! #     type Inputs = Hello;
 //! #     type Output = String;
 //! #     type Failure = NoFailure;
@@ -104,6 +108,7 @@
 //! # heim::inputs! { pub struct Hello { name: String = char() } }
 //! # pub struct Greet;
 //! # impl Feature for Greet {
+//! #     type Actor = heim::Actor;
 //! #     type Inputs = Hello;
 //! #     type Output = String;
 //! #     type Failure = NoFailure;
@@ -132,6 +137,7 @@
 //! }
 //! # pub struct Greet;
 //! # impl Feature for Greet {
+//! #     type Actor = heim::Actor;
 //! #     type Inputs = Hello;
 //! #     type Output = String;
 //! #     type Failure = GreetFailure;

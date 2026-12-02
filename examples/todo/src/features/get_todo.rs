@@ -20,6 +20,7 @@ impl NamesTodo for GetTodoInputs {
 pub struct GetTodo;
 
 impl Feature for GetTodo {
+    type Actor = heim::Actor;
     type Inputs = GetTodoInputs;
     type Output = TodoItem;
     type Failure = TodoFailure;

@@ -16,6 +16,7 @@ heim::inputs! {
 pub struct CreateTodo;
 
 impl Feature for CreateTodo {
+    type Actor = heim::Actor;
     type Inputs = CreateTodoInputs;
     type Output = TodoItem;
     type Failure = NoFailure;

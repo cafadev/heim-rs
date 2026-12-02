@@ -16,7 +16,8 @@ pub mod schema;
 pub use endpoint::{ClientError, Endpoint, Method, no_failures};
 pub use failure::{Failure, NoFailure};
 pub use feature::{
-    Actor, BoxFuture, Ctx, Effects, Error, Feature, NoContent, NoEffects, Rule, check, run,
+    Actor, BoxFuture, Ctx, Effects, Error, Feature, NoContent, NoEffects, Principal, Rule, check,
+    run,
 };
 pub use guard::{Db, Write};
 pub use http::{Api, Authenticate, DefinitionError};
