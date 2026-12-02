@@ -140,6 +140,12 @@ pub struct Spec {
     /// A sent `null` is a value, not an issue.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_null: bool,
+    /// Blank text is a value: `""`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_blank: bool,
+    /// The values a choice accepts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choices: Option<&'static [&'static str]>,
 }
 
 /// One scalar kind: how a raw JSON value becomes a Rust value.
@@ -279,6 +285,8 @@ const fn spec(kind: &'static str) -> Spec {
         min_value: None,
         max_value: None,
         allow_null: false,
+        allow_blank: false,
+        choices: None,
     }
 }
 
@@ -287,12 +295,14 @@ const fn spec(kind: &'static str) -> Spec {
 pub struct Char {
     min_length: Option<usize>,
     max_length: Option<usize>,
+    allow_blank: bool,
 }
 
 pub const fn char() -> Field<Char, String> {
     Field::required(Char {
         min_length: None,
         max_length: None,
+        allow_blank: false,
     })
 }
 
@@ -303,6 +313,11 @@ impl<T> Field<Char, T> {
     }
     pub const fn min_length(mut self, min: usize) -> Self {
         self.kind.min_length = Some(min);
+        self
+    }
+    /// Blank or all-space text is the value `""`, as DRF's `allow_blank=True`.
+    pub const fn allow_blank(mut self) -> Self {
+        self.kind.allow_blank = true;
         self
     }
 }
@@ -318,6 +333,9 @@ impl Kind for Char {
         };
         let text = python_strip(&text);
         if text.is_empty() {
+            if self.allow_blank {
+                return Ok(String::new());
+            }
             return Err(vec![Issue::new("blank", "This field may not be blank.")]);
         }
         let length = text.chars().count();
@@ -351,6 +369,7 @@ impl Kind for Char {
         Spec {
             min_length: self.min_length,
             max_length: self.max_length,
+            allow_blank: self.allow_blank,
             ..spec("CharField")
         }
     }
@@ -470,6 +489,72 @@ impl Kind for Integer {
             max_value: self.max_value,
             ..spec("IntegerField")
         }
+    }
+}
+
+/// One of fixed values, matched exactly against the value's Python `str()`.
+#[derive(Debug, Clone, Copy)]
+pub struct Choice {
+    choices: &'static [&'static str],
+}
+
+pub const fn choice(choices: &'static [&'static str]) -> Field<Choice, String> {
+    Field::required(Choice { choices })
+}
+
+impl Kind for Choice {
+    type Value = String;
+
+    fn parse(&self, value: &Value) -> Result<String, Vec<Issue>> {
+        let text = python_str(value);
+        if self.choices.contains(&text.as_str()) {
+            Ok(text)
+        } else {
+            Err(vec![Issue::new(
+                "invalid_choice",
+                format!("\"{text}\" is not a valid choice."),
+            )])
+        }
+    }
+
+    fn spec(&self) -> Spec {
+        Spec {
+            choices: Some(self.choices),
+            ..spec("ChoiceField")
+        }
+    }
+}
+
+/// Python's `str()` of a JSON value: text as is, containers as their `repr`.
+fn python_str(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => python_repr(other),
+    }
+}
+
+fn python_repr(value: &Value) -> String {
+    match value {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::Number(number) => python_number(number),
+        Value::String(text) => format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'")),
+        Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(python_repr).collect::<Vec<_>>().join(", ")
+        ),
+        Value::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(k, v)| format!(
+                    "{}: {}",
+                    python_repr(&Value::String(k.clone())),
+                    python_repr(v)
+                ))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
@@ -971,6 +1056,48 @@ mod tests {
             parse(char().min_length(3), json!("ab")),
             Err(vec!["min_length"])
         );
+    }
+
+    #[test]
+    fn blank_text_is_a_value_when_allowed() {
+        let notes = || char().max_length(3).allow_blank();
+        assert_eq!(parse(notes(), json!("")), Ok(String::new()));
+        assert_eq!(parse(notes(), json!("   ")), Ok(String::new()));
+        assert_eq!(parse(notes(), json!(" ab ")), Ok("ab".into()));
+        assert_eq!(parse(notes(), json!("abcd")), Err(vec!["max_length"]));
+        assert!(notes().spec().allow_blank);
+    }
+
+    /// Each case is what DRF 3.16's `ChoiceField` answers for the same input.
+    #[test]
+    fn choice_follows_drf() {
+        const STATUSES: &[&str] = &["draft", "in-progress", "1"];
+        let status = || choice(STATUSES);
+        assert_eq!(parse(status(), json!("draft")), Ok("draft".into()));
+        assert_eq!(parse(status(), json!(1)), Ok("1".into()));
+        assert_eq!(parse(status(), json!("1")), Ok("1".into()));
+        assert_eq!(parse(status(), json!(null)), Err(vec!["null"]));
+        let message = |value: Value| {
+            let raw = json!({ "f": value });
+            let mut issues = Issues::default();
+            status().take("f", raw.as_object().unwrap(), &mut issues);
+            issues.drf()["f"][0].as_str().unwrap().to_owned()
+        };
+        for (value, shown) in [
+            (json!("Draft"), "Draft"),
+            (json!(" draft"), " draft"),
+            (json!(""), ""),
+            (json!(true), "True"),
+            (json!(1.0), "1.0"),
+            (json!([1]), "[1]"),
+            (json!({"a": 1}), "{'a': 1}"),
+        ] {
+            assert_eq!(
+                message(value),
+                format!("\"{shown}\" is not a valid choice.")
+            );
+        }
+        assert_eq!(status().spec().choices, Some(STATUSES));
     }
 
     #[test]
