@@ -70,6 +70,11 @@ An app with its own users and HTTP conventions keeps the contract and brings its
   transaction itself, for example to bind a tenant for row-level security.
 - `const IGNORE_UNKNOWN: bool = true` drops undeclared inputs, as a Django REST framework
   serializer does, instead of refusing them as django-heim does.
+- Every input issue carries DRF's message; `Issues::drf()` renders DRF's error body
+  (`{"field": ["message"]}`, and `{"index": [...]}` for a bad list item).
+- Kinds beyond django-heim's scalars, each checked against DRF 3.16: `uuid()`, `date()`,
+  `decimal(max_digits, decimal_places)` and `list(child)`. `.nullable()` makes `null` a value;
+  `.optional_nullable()` tells left out, `null` and a value apart for partial updates.
 
 `Api`, the built-in HTTP adapter, answers as django-heim and takes `heim::Actor` features. An
 app with another wire format calls `heim::run` from its own handlers.
